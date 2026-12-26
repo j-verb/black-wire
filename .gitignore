@@ -1,0 +1,4 @@
+/blackwire
+/black-wire
+*.test
+coverage.out
