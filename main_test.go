@@ -28,7 +28,7 @@ func TestCounterReset(t *testing.T){if delta(5,10,1)!=0{t.Fatal("counter reset p
 func TestGlobeBounds(t *testing.T) {
 	for _, dimensions:=range [][2]int{{12,4},{16,6},{32,12},{80,24},{120,30},{240,60}} {
 		for _, only:=range []bool{false,true}{
-			s:=renderGlobe(demo(0),dimensions[0],dimensions[1],1,123,456,"SIMULATED","DEMO-NODE",themes["green"],false,only)
+			s:=renderGlobe(demo(0),dimensions[0],dimensions[1],1,123,456,"SIMULATED","DEMO-NODE",themes["green"],false,only,true)
 			lines:=strings.Split(s,"\n")
 			if len(lines)>dimensions[1]{t.Errorf("too many rows: %v",dimensions)}
 			for _,line:=range lines{
@@ -38,10 +38,37 @@ func TestGlobeBounds(t *testing.T) {
 	}
 }
 func TestGlobeRotation(t *testing.T){
-	a:=strings.Join(globeDrawing(40,20,0,demo(0).Peers,themes["green"],false),"\n")
-	b:=strings.Join(globeDrawing(40,20,1,demo(0).Peers,themes["green"],false),"\n")
+	a:=strings.Join(globeDrawing(40,20,0,demo(0).Peers,themes["green"],false,false),"\n")
+	b:=strings.Join(globeDrawing(40,20,1,demo(0).Peers,themes["green"],false,false),"\n")
 	if a==b{t.Fatal("globe did not rotate")}
 	found:=false
 	for _,r:=range a{if r>0x2800&&r<=0x28ff{found=true;break}}
 	if !found{t.Fatal("missing Braille detail")}
+}
+
+func TestGlobeLabels(t *testing.T){
+	c:=newGlobeCanvas(50,4)
+	q:=projected{50,4,true}
+	c.dot(q.x,q.y,3)
+	c.dot(q.x+1,q.y,3)
+	if !c.labelMarker(q,"192.0.2.18"){t.Fatal("label should fit")}
+	if c.labelMarker(q,"198.51.100.1"){t.Fatal("marker was already labeled")}
+	row:=c.rows(themes["green"],false)[1]
+	if !strings.Contains(row,"192.0.2.18"){t.Fatal("IP missing")}
+	if []rune(row)[q.x/2]<0x2800{t.Fatal("marker overwritten")}
+	if len([]rune(row))!=50{t.Fatal("label changed terminal width")}
+	if c.labelMarker(projected{0,0,false},"203.0.113.1"){t.Fatal("hidden peer was labeled")}
+	if c.labelMarker(projected{2,0,true},strings.Repeat("1",60)){t.Fatal("out-of-bounds label accepted")}
+}
+func TestGlobeLabelsVisible(t *testing.T){
+	with:=strings.Join(globeDrawing(100,24,1,demo(0).Peers,themes["green"],false,true),"
+")
+	without:=strings.Join(globeDrawing(100,24,1,demo(0).Peers,themes["green"],false,false),"
+")
+	found:=false
+	for _,peer:=range demo(0).Peers{
+		if strings.Contains(with,peer.IP){found=true}
+		if strings.Contains(without,peer.IP){t.Fatal("unexpected IP in unlabeled globe")}
+	}
+	if !found{t.Fatal("no visible IP labels")}
 }

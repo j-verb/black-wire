@@ -13,9 +13,11 @@ type globeCanvas struct {
 	w, h int
 	dots []uint8
 	level []uint8
+	labels []byte
+	claimed []bool
 }
 func newGlobeCanvas(w,h int) *globeCanvas {
-	return &globeCanvas{w:w,h:h,dots:make([]uint8,w*h),level:make([]uint8,w*h)}
+	return &globeCanvas{w:w,h:h,dots:make([]uint8,w*h),level:make([]uint8,w*h),labels:make([]byte,w*h),claimed:make([]bool,w*h)}
 }
 var brailleBits = [4][2]uint8{{1,8},{2,16},{4,32},{64,128}}
 func (c *globeCanvas) dot(x,y int,l uint8) {
@@ -37,12 +39,42 @@ func (c *globeCanvas) line(x0,y0,x1,y1 int,l uint8) {
 		if e<=dx{err+=dx;y0+=sy}
 	}
 }
+// Labels overlay only wireframe cells, never a marker or another label.
+// Keep each IP on the same row as its marker; try both sides before omitting it.
+func (c *globeCanvas) labelMarker(q projected, ip string) bool {
+	if !q.visible||q.x<0||q.y<0||q.x>=2*c.w||q.y>=4*c.h||ip==""{return false}
+	y,left,right:=q.y/4,q.x/2,(q.x+1)/2
+	if right>=c.w{right=c.w-1}
+	anchor:=y*c.w+left
+	if c.claimed[anchor]{return false}
+	type placement struct{x int;text string}
+	options:=[]placement{{right+1,"-"+ip},{left-len(ip)-1,ip+"-"}}
+	// Prefer labels pointing away from the center to leave the globe readable.
+	if left<c.w/2{options[0],options[1]=options[1],options[0]}
+	for _,option:=range options{
+		if option.x<0||option.x+len(option.text)>c.w{continue}
+		ok:=true
+		for x:=option.x;x<option.x+len(option.text);x++{
+			i:=y*c.w+x
+			if c.level[i]>=3||c.labels[i]!=0{ok=false;break}
+		}
+		if option.x>0&&c.labels[y*c.w+option.x-1]!=0{ok=false}
+		end:=option.x+len(option.text)
+		if end<c.w&&c.labels[y*c.w+end]!=0{ok=false}
+		if !ok{continue}
+		copy(c.labels[y*c.w+option.x:],[]byte(option.text))
+		c.claimed[anchor]=true
+		return true
+	}
+	return false
+}
 func (c *globeCanvas) rows(p palette,color bool) []string {
 	out:=make([]string,c.h)
 	for y:=0;y<c.h;y++{
 		var b strings.Builder
 		for x:=0;x<c.w;x++{
 			i:=y*c.w+x
+			if c.labels[i]!=0{b.WriteString(paint(string(c.labels[i]),p.accent,color));continue}
 			if c.dots[i]==0{b.WriteByte(' ');continue}
 			ch:=string(rune(0x2800)+rune(c.dots[i]))
 			code:=p.dim
@@ -97,7 +129,7 @@ func peerPosition(ip string)geo{
 	n:=h.Sum64()
 	return geo{float64(n%121)-60,float64((n>>16)%360)-180}
 }
-func globeDrawing(w,h int,angle float64,peers []peer,p palette,color bool)[]string{
+func globeDrawing(w,h int,angle float64,peers []peer,p palette,color,labels bool)[]string{
 	c:=newGlobeCanvas(w,h)
 	r:=math.Min(float64(2*w-3),float64(4*h-3))/2
 	pr:=projection{float64(2*w-1)/2,float64(4*h-1)/2,r,angle}
@@ -115,6 +147,8 @@ func globeDrawing(w,h int,angle float64,peers []peer,p palette,color bool)[]stri
 	for _,shape:=range continents{c.path(pr,shape,2)}
 	// No traffic or geographic claims: the "home" and peer dots are schematic.
 	home:=geo{35,-115}
+	type marker struct{q projected;ip string}
+	markers:=[]marker{}
 	for i,peer:=range peers{
 		if i>=40{break}
 		g:=peerPosition(peer.IP)
@@ -123,15 +157,17 @@ func globeDrawing(w,h int,angle float64,peers []peer,p palette,color bool)[]stri
 		q:=pr.point(g)
 		if q.visible{
 			c.dot(q.x,q.y,3);c.dot(q.x+1,q.y,3);c.dot(q.x,q.y+1,3)
+			markers=append(markers,marker{q,peer.IP})
 		}
 	}
 	q:=pr.point(home)
 	if q.visible{
 		for dx:=-1;dx<=1;dx++{for dy:=-1;dy<=1;dy++{c.dot(q.x+dx,q.y+dy,3)}}
 	}
+	if labels{for _,m:=range markers{c.labelMarker(m.q,m.ip)}}
 	return c.rows(p,color)
 }
-func renderGlobe(s snapshot,w,h int,angle,rx,tx float64,mode,host string,p palette,color,only bool)string{
+func renderGlobe(s snapshot,w,h int,angle,rx,tx float64,mode,host string,p palette,color,only,labels bool)string{
 	if w<=0||h<=0{return ""}
 	// Bound allocation on unusual terminal sizes.
 	if w>300{w=300};if h>120{h=120}
@@ -159,8 +195,8 @@ func renderGlobe(s snapshot,w,h int,angle,rx,tx float64,mode,host string,p palet
 	gw:=w
 	// On wide terminals reserve an adjacent list of actual peer IPs.
 	side:=0
-	if !only&&w>=90&&h>=14{side=43;gw=w-side}
-	rows:=globeDrawing(gw,gh,angle,s.Peers,p,color)
+	if !only&&w>=90&&h>=14&&(!labels||w>=110){side=43;gw=w-side}
+	rows:=globeDrawing(gw,gh,angle,s.Peers,p,color,labels)
 	for i,row:=range rows{
 		if lines>0{b.WriteByte('\n')}
 		b.WriteString(row)

@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const version = "0.2.0"
+const version = "0.2.1"
 
 type peer struct {
 	IP string
@@ -207,6 +207,7 @@ func run() error {
 	only:=flag.Bool("globe-only",false,"minimal rotating globe view")
 	speed:=flag.Float64("speed",18,"globe rotation in degrees per second")
 	static:=flag.Bool("static",false,"disable globe rotation")
+	noLabels:=flag.Bool("no-labels",false,"hide globe peer IP labels")
 	flag.Parse()
 	if *v{fmt.Println("BLACKWIRE v"+version);return nil}
 	p,ok:=themes[*theme];if !ok{return fmt.Errorf("unknown theme %q",*theme)}
@@ -227,7 +228,7 @@ func run() error {
 		if *globe||*only{
 			angle:=0.0
 			if !*static && !*plain && !still{angle=radians(math.Mod(time.Since(started).Seconds()*(*speed),360))}
-			return renderGlobe(s,w,h,angle,rx,tx,mode,host,p,color,*only)
+			return renderGlobe(s,w,h,angle,rx,tx,mode,host,p,color,*only,!*only&&!*noLabels)
 		}
 		return render(s,w,h,frame,rx,tx,mode,host,p,color,*plain||still)
 	}

@@ -1,4 +1,4 @@
-# BLACKWIRE // v0.2.0
+# BLACKWIRE // v0.2.1
 
 A ridiculous, cinematic, passive network monitor for Linux terminal ricing.
 Written in Go, with no third-party dependencies.
@@ -38,6 +38,13 @@ minimum, recommended 60x20 or larger); wide terminals show remote socket
 peers alongside it. The original socket graph remains the default view.
 Use a monospace font with Braille support for best results.
 
+In v0.2.1, visible peer markers in `-globe` mode have IP address labels.
+Labels track the rotating globe and appear beside the associated dot.
+If a label would hit the terminal edge or another label/marker, it is
+omitted rather than cut off. For many peers, widen the window. Use
+`-no-labels` to hide the labels. `-globe-only` remains a clean,
+unlabeled widget.
+
 Live mode uses real socket peers but their locations on the globe are
 stable schematic positions derived from their addresses, NOT physical
 locations. The local marker and links are decorative, not geographic or
@@ -51,6 +58,7 @@ lookup, scans or network requests are performed.
 - `-globe-only`: minimal globe, with mode and schematic-location disclosure.
 - `-speed 18`: rotation in degrees per second (0 to 360).
 - `-static`: freeze globe rotation.
+- `-no-labels`: hide peer IP labels in globe mode.
 - `-demo`: clearly labeled simulated data using reserved documentation addresses.
 - `-theme green`: choose a color scheme.
 - `-interval 2s`: connection table refresh interval (500ms minimum).
