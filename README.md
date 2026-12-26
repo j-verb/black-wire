@@ -1,4 +1,4 @@
-# BLACKWIRE // v0.1.0
+# BLACKWIRE // v0.2.0
 
 A ridiculous, cinematic, passive network monitor for Linux terminal ricing.
 Written in Go, with no third-party dependencies.
@@ -23,9 +23,34 @@ For desktop screenshots, try the simulated mode:
 
 The available themes are green, amber, cyan, red, purple and white.
 
+## Globe mode (new in v0.2.0)
+
+```sh
+./blackwire -globe -demo -theme green
+./blackwire -globe-only -demo -theme cyan -speed 30
+./blackwire -globe -theme amber
+./blackwire -globe -static
+```
+
+The orthographic rotating wireframe globe uses Unicode Braille characters
+for high resolution. It scales to your terminal automatically (16x6
+minimum, recommended 60x20 or larger); wide terminals show remote socket
+peers alongside it. The original socket graph remains the default view.
+Use a monospace font with Braille support for best results.
+
+Live mode uses real socket peers but their locations on the globe are
+stable schematic positions derived from their addresses, NOT physical
+locations. The local marker and links are decorative, not geographic or
+traffic measurements. Demo mode uses simulated data. No IP geolocation
+lookup, scans or network requests are performed.
+
 ## Controls and options
 
 - Ctrl+C restores the terminal and exits.
+- `-globe`: rotating globe with statistics.
+- `-globe-only`: minimal globe, with mode and schematic-location disclosure.
+- `-speed 18`: rotation in degrees per second (0 to 360).
+- `-static`: freeze globe rotation.
 - `-demo`: clearly labeled simulated data using reserved documentation addresses.
 - `-theme green`: choose a color scheme.
 - `-interval 2s`: connection table refresh interval (500ms minimum).
@@ -61,7 +86,7 @@ No root access, external services, port scanning, DNS requests, or packet
 capture are required. The display is limited to sockets visible in the
 current network namespace. No connection history is written to disk.
 
-The first release is deliberately minimal. Potential future versions:
+Potential future versions:
 interactive theme switching, peer details, connection history, process
 names where permissions allow and configurable borderless layouts.
 

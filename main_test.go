@@ -24,3 +24,24 @@ func TestRenderWidth(t *testing.T) {
 	}
 }
 func TestCounterReset(t *testing.T){if delta(5,10,1)!=0{t.Fatal("counter reset produced a rate")}}
+
+func TestGlobeBounds(t *testing.T) {
+	for _, dimensions:=range [][2]int{{12,4},{16,6},{32,12},{80,24},{120,30},{240,60}} {
+		for _, only:=range []bool{false,true}{
+			s:=renderGlobe(demo(0),dimensions[0],dimensions[1],1,123,456,"SIMULATED","DEMO-NODE",themes["green"],false,only)
+			lines:=strings.Split(s,"\n")
+			if len(lines)>dimensions[1]{t.Errorf("too many rows: %v",dimensions)}
+			for _,line:=range lines{
+				if len([]rune(line))>dimensions[0]{t.Errorf("line exceeds terminal width: %v",dimensions)}
+			}
+		}
+	}
+}
+func TestGlobeRotation(t *testing.T){
+	a:=strings.Join(globeDrawing(40,20,0,demo(0).Peers,themes["green"],false),"\n")
+	b:=strings.Join(globeDrawing(40,20,1,demo(0).Peers,themes["green"],false),"\n")
+	if a==b{t.Fatal("globe did not rotate")}
+	found:=false
+	for _,r:=range a{if r>0x2800&&r<=0x28ff{found=true;break}}
+	if !found{t.Fatal("missing Braille detail")}
+}

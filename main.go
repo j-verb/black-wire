@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"flag"
 	"fmt"
+	"math"
 	"net"
 	"os"
 	"os/exec"
@@ -16,7 +17,7 @@ import (
 	"time"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 type peer struct {
 	IP string
@@ -202,10 +203,15 @@ func run() error {
 	noColor:=flag.Bool("no-color",false,"disable ANSI colors")
 	interval:=flag.Duration("interval",time.Second,"connection refresh interval (minimum 500ms)")
 	v:=flag.Bool("version",false,"print version")
+	globe:=flag.Bool("globe",false,"rotating globe view")
+	only:=flag.Bool("globe-only",false,"minimal rotating globe view")
+	speed:=flag.Float64("speed",18,"globe rotation in degrees per second")
+	static:=flag.Bool("static",false,"disable globe rotation")
 	flag.Parse()
 	if *v{fmt.Println("BLACKWIRE v"+version);return nil}
 	p,ok:=themes[*theme];if !ok{return fmt.Errorf("unknown theme %q",*theme)}
 	if *interval<500*time.Millisecond{return fmt.Errorf("interval must be >= 500ms")}
+	if math.IsNaN(*speed)||math.IsInf(*speed,0)||*speed<0||*speed>360{return fmt.Errorf("speed must be between 0 and 360")}
 	host,_:=os.Hostname();if host==""{host="localhost"}
 	mode:="LIVE"
 	if *sim{mode="SIMULATED";host="DEMO-NODE"}
@@ -216,25 +222,36 @@ func run() error {
 	get:=func(t int)snapshot{if *sim{return demo(t)};return collect()}
 	s:=get(0)
 	w,h:=size()
+	started:=time.Now()
+	drawView:=func(frame int,rx,tx float64,still bool)string{
+		if *globe||*only{
+			angle:=0.0
+			if !*static && !*plain && !still{angle=radians(math.Mod(time.Since(started).Seconds()*(*speed),360))}
+			return renderGlobe(s,w,h,angle,rx,tx,mode,host,p,color,*only)
+		}
+		return render(s,w,h,frame,rx,tx,mode,host,p,color,*plain||still)
+	}
 	if *once{
-		fmt.Println(render(s,w,h,0,0,0,mode,host,p,color,true))
+		fmt.Println(drawView(0,0,0,true))
 		return nil
 	}
 	fmt.Print("\x1b[?1049h\x1b[?25l\x1b[?7l")
 	defer fmt.Print("\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l")
 	sig:=make(chan os.Signal,1);signal.Notify(sig,os.Interrupt,syscall.SIGTERM);defer signal.Stop(sig)
+	resize:=make(chan os.Signal,1);signal.Notify(resize,syscall.SIGWINCH);defer signal.Stop(resize)
 	refresh:=time.NewTicker(*interval);defer refresh.Stop()
 	frames:=time.NewTicker(125*time.Millisecond);defer frames.Stop()
 	last:=time.Now()
 	var rx,tx float64
 	frame,tick:=0,0
 	draw:=func(){
-		fmt.Print("\x1b[H",render(s,w,h,frame,rx,tx,mode,host,p,color,*plain),"\x1b[J")
+		fmt.Print("\x1b[H",drawView(frame,rx,tx,false),"\x1b[J")
 	}
 	draw()
 	for {
 		select {
 		case <-sig:return nil
+		case <-resize:w,h=size();draw()
 		case now:=<-refresh.C:
 			tick++
 			next:=get(tick)
